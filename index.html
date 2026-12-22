@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>M25 concrete calculator</title>
-<meta name="description" content="Material quantities for M25 footings, beams, columns, slabs and walls.">
+<title>Civil Calculator</title>
+<meta name="description" content="Material quantities for M15, M20 and M25 concrete.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
 body{margin:0}[hidden]{display:none!important}
@@ -18,7 +18,9 @@ body{margin:0}[hidden]{display:none!important}
 body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--body);font-variant-numeric:tabular-nums}
 main{max-width:980px;margin:auto;padding-block:28px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 h1{font:700 clamp(2.4rem,7vw,4rem)/1 var(--disp);margin:0;text-wrap:balance}
-h1 span{color:var(--accent)}
+.by{font:600 1.25rem var(--disp);color:var(--accent);letter-spacing:.06em;margin-top:4px}
+.gr{margin:14px 0 0}
+.gr span{color:var(--accent)}
 h2{font:600 1.4rem var(--disp);margin:0 0 12px}
 p{margin:8px 0;color:var(--mute);max-width:65ch}
 header{border-bottom:3px solid var(--fg);padding-bottom:16px;margin-bottom:20px}
@@ -26,7 +28,10 @@ header{border-bottom:3px solid var(--fg);padding-bottom:16px;margin-bottom:20px}
 @media(max-width:720px){.grid{grid-template-columns:minmax(0,1fr)}}
 section{background:var(--panel);border:1px solid var(--line);padding:18px;min-width:0}
 .types{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:20px}
+.types button[aria-pressed="true"]{background:var(--fg);color:var(--panel)}
 .types button{padding:10px 2px;background:var(--panel)}
+.grades{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px}
+#warn{color:var(--accent);font-weight:600;margin:0 0 16px}
 #pnote{font-size:.85rem;margin:-4px 0 0}
 .seg{display:flex;gap:0;margin-bottom:14px}
 button{font:600 .95rem var(--body);padding:8px 12px;border:1px solid var(--fg);background:none;color:var(--fg);cursor:pointer}
@@ -54,10 +59,14 @@ tr.sub td:first-child{padding-left:22px;color:var(--mute)}
 <body>
 <main>
 <header>
-<h1><span>M25</span> concrete</h1>
-<p>Pick a footing, beam, column, slab or wall and enter its size to get the cement, sand, aggregate, water and steel you need. Based on the Concrete tab of Civil Measurements.</p>
+<h1>CIVIL CALCULATOR</h1>
+<div class="by">Made by SOUVIK</div>
+<h2 class="gr"><span id="gh">M25</span> concrete</h2>
+<p>Pick a grade and a footing, beam, column, slab or wall, then enter its size to get the cement, sand, aggregate, water and steel you need. M25 figures come from the Concrete tab of Civil Measurements.</p>
 </header>
+<div class="types grades" id="grades" role="group" aria-label="Concrete grade"></div>
 <div class="types" id="types" role="group" aria-label="Structure"></div>
+<p id="warn" role="status" hidden>M15 is for plain concrete (PCC) only, so no steel is counted. IS 456 requires M20 or higher for reinforced concrete.</p>
 <div class="grid">
 <section>
 <h2 id="sizeh"></h2>
@@ -67,8 +76,8 @@ tr.sub td:first-child{padding-left:22px;color:var(--mute)}
 </div>
 <div id="dims"></div>
 <div id="volbox" hidden><label for="vin">Concrete volume (cum)<input id="vin" type="number" min="0" step="any" inputmode="decimal" value="1"></label></div>
-<label for="pct">Steel (% of concrete volume)<input id="pct" type="number" min="0" step="any" inputmode="decimal"></label>
-<p id="pnote"></p>
+<div id="steelbox"><label for="pct">Steel (% of concrete volume)<input id="pct" type="number" min="0" step="any" inputmode="decimal"></label>
+<p id="pnote"></p></div>
 <div class="vol">Concrete volume<b id="v"></b></div>
 </section>
 <section>
@@ -83,15 +92,21 @@ tr.sub td:first-child{padding-left:22px;color:var(--mute)}
 </div>
 <section class="wide">
 <h2>Dry material mix by volume</h2>
-<div class="bar" id="bar" role="img" aria-label="Cement 25%, sand 25%, 10 mm aggregate 20%, 20 mm aggregate 30%"></div>
+<div class="bar" id="bar" role="img"></div>
 <div class="key" id="key"></div>
-<p>The sheet's figures match a 1:1:2 mix (cement, sand, aggregate) with a dry volume factor of 1.54, a water-cement ratio of 0.45 and slab steel at 1% of concrete volume. Aggregate is split 40% 10 mm and 60% 20 mm, with no 40 mm.</p>
+<p id="mixnote"></p>
 <p>These are estimates with no wastage added. For structural work, follow the approved mix design and bar bending schedule.</p>
 </section>
 </main>
 <script>
-// name, per cum, unit, colour, is sub-row
-const M=[["Cement",11.088,"bag","--c1"],["Sand",13.594,"cft","--c2"],["Aggregate (total)",27.189,"cft"],["10 mm",10.875,"cft","--c3",1],["20 mm",16.313,"cft","--c4",1],["40 mm",null,"cft",null,1],["Water",249.48,"Litre"],["Steel",78.5,"kg"]];
+// mix = cement:sand:aggregate, wc = water-cement ratio
+const G={M15:{mix:[1,2,4],wc:0.55},M20:{mix:[1,1.5,3],wc:0.5},M25:{mix:[1,1,2],wc:0.45}};
+let grade="M25";
+// per 1 cum: dry factor 1.54, cement 1440 kg/cum, 35.31 cft/cum
+function per(){
+  const {mix:[c,s,a],wc}=G[grade],u=1.54/(c+s+a),kg=u*c*1440,agg=u*a*35.31,r=x=>Math.round(x*1000)/1000;
+  return [["Cement",r(kg/50),"bag","--c1"],["Sand",r(u*s*35.31),"cft","--c2"],["Aggregate (total)",r(agg),"cft"],["10 mm",r(agg*.4),"cft","--c3",1],["20 mm",r(agg*.6),"cft","--c4",1],["40 mm",null,"cft",null,1],["Water",r(kg*wc),"Litre"],["Steel",78.5,"kg"]];
+}
 const $=id=>document.getElementById(id);
 const f=(n,d=2)=>n.toLocaleString("en-IN",{maximumFractionDigits:d});
 // each field: label, default. Units in mm are converted to m.
@@ -120,14 +135,14 @@ function draw(){
   const t=T[cur];
   let v=num("vin");
   if(mode==="dim"){v=num("d3");t.f.forEach(([l],i)=>v*=num("d"+i)/(l.includes("(mm)")?1000:1))}
-  const steel=num("pct")*78.5;
+  const M=per(),steel=grade==="M15"?null:num("pct")*78.5;
   const R=M.map(m=>m[0]==="Steel"?["Steel",steel,"kg"]:m);
   $("v").textContent=f(v,3)+" cum";
   $("rows").innerHTML=R.map(([n,q,u,c,s])=>`<tr class="${s?"sub":""}"><td>${c?`<i class="sw" style="background:var(${c})"></i>`:""}${n}</td><td>${q===null?"–":f(q,3)}</td><td class="q">${q===null?"–":f(q*v)}</td><td>${u}</td></tr>`).join("");
-  const bags=Math.ceil(11.088*v-1e-9);
+  const bags=Math.ceil(M[0][1]*v-1e-9);
   $("bags").style.whiteSpace="";
   $("bags").textContent=`Order ${f(bags)} whole cement bags (50 kg each).`;
-  text=`M25 ${cur.toLowerCase()}, ${f(v,3)} cum\n`+R.filter(m=>m[1]!==null).map(([n,q,u])=>`${n}: ${f(q*v)} ${u}`).join("\n");
+  text=`${grade} ${cur.toLowerCase()}, ${f(v,3)} cum\n`+R.filter(m=>m[1]!==null).map(([n,q,u])=>`${n}: ${f(q*v)} ${u}`).join("\n");
   $("copy").textContent="Copy schedule";
 }
 function setMode(m){mode=m;$("dims").hidden=m!=="dim";$("volbox").hidden=m!=="vol";$("mDim").setAttribute("aria-pressed",m==="dim");$("mVol").setAttribute("aria-pressed",m==="vol");draw()}
@@ -137,10 +152,20 @@ $("pct").oninput=e=>{T[cur].p=e.target.value;draw()};
 $("types").innerHTML=Object.keys(T).map(n=>`<button type="button">${n}</button>`).join("");
 document.querySelectorAll("#types button").forEach(b=>b.onclick=()=>pick(b.textContent));
 $("copy").onclick=()=>{const done=()=>$("copy").textContent="Copied",fail=()=>{$("bags").style.whiteSpace="pre-line";$("bags").textContent=text};navigator.clipboard?navigator.clipboard.writeText(text).then(done,fail):fail()};
-const P=[["Cement",25,"--c1"],["Sand",25,"--c2"],["10 mm",20,"--c3"],["20 mm",30,"--c4"]];
-$("bar").innerHTML=P.map(([,p,c])=>`<div style="width:${p}%;background:var(${c})"></div>`).join("");
-$("key").innerHTML=P.map(([n,p,c])=>`<span><i class="sw" style="background:var(${c})"></i>${n} ${p}%</span>`).join("");
-pick("Slab");
+function setGrade(g){
+  grade=g;const {mix,wc}=G[g],sum=mix[0]+mix[1]+mix[2],p=x=>Math.round(x/sum*1000)/10;
+  const P=[["Cement",p(mix[0]),"--c1"],["Sand",p(mix[1]),"--c2"],["10 mm",p(mix[2]*.4),"--c3"],["20 mm",p(mix[2]*.6),"--c4"]];
+  $("bar").innerHTML=P.map(([,q,c])=>`<div style="width:${q}%;background:var(${c})"></div>`).join("");
+  $("bar").setAttribute("aria-label",P.map(([n,q])=>`${n} ${q}%`).join(", "));
+  $("key").innerHTML=P.map(([n,q,c])=>`<span><i class="sw" style="background:var(${c})"></i>${n} ${q}%</span>`).join("");
+  $("mixnote").textContent=`${g} is taken as a ${mix.join(":")} mix (cement, sand, aggregate) with a dry volume factor of 1.54 and a water-cement ratio of ${wc}. Aggregate is split 40% 10 mm and 60% 20 mm, with no 40 mm.`;
+  $("gh").textContent=g;$("warn").hidden=g!=="M15";$("steelbox").hidden=g==="M15";
+  document.querySelectorAll("#grades button").forEach(b=>b.setAttribute("aria-pressed",b.textContent===g));
+  draw();
+}
+$("grades").innerHTML=Object.keys(G).map(n=>`<button type="button">${n}</button>`).join("");
+document.querySelectorAll("#grades button").forEach(b=>b.onclick=()=>setGrade(b.textContent));
+pick("Slab");setGrade("M25");
 </script>
 </body>
 </html>
