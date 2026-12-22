@@ -31,6 +31,7 @@ section{background:var(--panel);border:1px solid var(--line);padding:18px;min-wi
 .types button[aria-pressed="true"]{background:var(--fg);color:var(--panel)}
 .types button{padding:10px 2px;background:var(--panel)}
 .grades{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px}
+.grades:has(+[hidden]){margin-bottom:20px}
 #warn{color:var(--accent);font-weight:600;margin:0 0 16px}
 #pnote{font-size:.85rem;margin:-4px 0 0}
 .seg{display:flex;gap:0;margin-bottom:14px}
@@ -62,7 +63,7 @@ tr.sub td:first-child{padding-left:22px;color:var(--mute)}
 <h1>CIVIL CALCULATOR</h1>
 <div class="by">Made by SOUVIK</div>
 <h2 class="gr"><span id="gh">M25</span> concrete</h2>
-<p>Pick a grade and a footing, beam, column, slab or wall, then enter its size to get the cement, sand, aggregate, water and steel you need. M25 figures come from the Concrete tab of Civil Measurements.</p>
+<p>Pick a grade and enter the size (for M20 and M25, choose a footing, beam, column, slab or wall) to get the cement, sand, aggregate, water and steel you need. M25 figures come from the Concrete tab of Civil Measurements.</p>
 </header>
 <div class="types grades" id="grades" role="group" aria-label="Concrete grade"></div>
 <div class="types" id="types" role="group" aria-label="Structure"></div>
@@ -116,14 +117,17 @@ const T={
  Column:{pct:2.5,f:[["Height (m)",3],["Width (mm)",300],["Depth (mm)",450]]},
  Slab:{pct:1,f:[["Length (m)",5],["Width (m)",4],["Thickness (mm)",125]]},
  Wall:{pct:1,f:[["Length (m)",5],["Height (m)",3],["Thickness (mm)",150]]}
+,
+ PCC:{pct:0,f:[["Length (m)",5],["Width (m)",4],["Thickness (mm)",100]]}
 };
 for(const t of Object.values(T)){t.val=[...t.f.map(x=>x[1]),1];t.p=t.pct}
-let cur="Slab",mode="dim",text="";
+let last="Slab",cur="Slab",mode="dim",text="";
 const num=id=>Math.max(0,parseFloat($(id).value)||0);
 function pick(name){
   cur=name;const t=T[cur];
   $("sizeh").textContent=cur+" size";
-  const labels=[...t.f.map(x=>x[0]),"Number of "+cur.toLowerCase()+"s"];
+  const many=cur==="PCC"?"PCC areas":cur.toLowerCase()+"s";
+  const labels=[...t.f.map(x=>x[0]),"Number of "+many];
   $("dims").innerHTML=labels.map((l,i)=>`<label for="d${i}">${l}<input id="d${i}" type="number" min="0" step="any" inputmode="decimal" value="${t.val[i]}"></label>`).join("");
   labels.forEach((l,i)=>$("d"+i).oninput=e=>{t.val[i]=e.target.value;draw()});
   $("pct").value=t.p;
@@ -142,18 +146,21 @@ function draw(){
   const bags=Math.ceil(M[0][1]*v-1e-9);
   $("bags").style.whiteSpace="";
   $("bags").textContent=`Order ${f(bags)} whole cement bags (50 kg each).`;
-  text=`${grade} ${cur.toLowerCase()}, ${f(v,3)} cum\n`+R.filter(m=>m[1]!==null).map(([n,q,u])=>`${n}: ${f(q*v)} ${u}`).join("\n");
+  text=`${grade} ${cur==="PCC"?cur:cur.toLowerCase()}, ${f(v,3)} cum\n`+R.filter(m=>m[1]!==null).map(([n,q,u])=>`${n}: ${f(q*v)} ${u}`).join("\n");
   $("copy").textContent="Copy schedule";
 }
 function setMode(m){mode=m;$("dims").hidden=m!=="dim";$("volbox").hidden=m!=="vol";$("mDim").setAttribute("aria-pressed",m==="dim");$("mVol").setAttribute("aria-pressed",m==="vol");draw()}
 $("mDim").onclick=()=>setMode("dim");$("mVol").onclick=()=>setMode("vol");
 $("vin").oninput=draw;
 $("pct").oninput=e=>{T[cur].p=e.target.value;draw()};
-$("types").innerHTML=Object.keys(T).map(n=>`<button type="button">${n}</button>`).join("");
+$("types").innerHTML=Object.keys(T).filter(n=>n!=="PCC").map(n=>`<button type="button">${n}</button>`).join("");
 document.querySelectorAll("#types button").forEach(b=>b.onclick=()=>pick(b.textContent));
 $("copy").onclick=()=>{const done=()=>$("copy").textContent="Copied",fail=()=>{$("bags").style.whiteSpace="pre-line";$("bags").textContent=text};navigator.clipboard?navigator.clipboard.writeText(text).then(done,fail):fail()};
 function setGrade(g){
-  grade=g;const {mix,wc}=G[g],sum=mix[0]+mix[1]+mix[2],p=x=>Math.round(x/sum*1000)/10;
+  grade=g;
+  if(g==="M15"){if(cur!=="PCC"){last=cur;pick("PCC")}}else if(cur==="PCC")pick(last);
+  $("types").hidden=g==="M15";
+  const {mix,wc}=G[g],sum=mix[0]+mix[1]+mix[2],p=x=>Math.round(x/sum*1000)/10;
   const P=[["Cement",p(mix[0]),"--c1"],["Sand",p(mix[1]),"--c2"],["10 mm",p(mix[2]*.4),"--c3"],["20 mm",p(mix[2]*.6),"--c4"]];
   $("bar").innerHTML=P.map(([,q,c])=>`<div style="width:${q}%;background:var(${c})"></div>`).join("");
   $("bar").setAttribute("aria-label",P.map(([n,q])=>`${n} ${q}%`).join(", "));
