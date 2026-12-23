@@ -10,10 +10,10 @@
 body{margin:0}[hidden]{display:none!important}
 /* Layout: title block, then inputs beside a live quantity schedule; stacks on phones */
 :root{--bg:#e9ebe8;--panel:#fbfcfa;--fg:#1d2321;--mute:#5b6562;--line:#c5ccc8;--accent:#c4470f;
---c1:#565f66;--c2:#c99a3e;--c3:#8a8f86;--c4:#4f5a50;
+--c1:#565f66;--c2:#c99a3e;--c3:#8a8f86;--c4:#4f5a50;--c5:#8c5a3c;
 --disp:"Barlow Condensed","Arial Narrow",sans-serif;--body:Barlow,system-ui,sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151918;--panel:#1f2523;--fg:#e8ece9;--mute:#9ba6a2;--line:#3a4340;--accent:#ff8347;--c1:#a7b1b8;--c2:#e0b457;--c3:#b3b8ae;--c4:#7d8b7f;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#151918;--panel:#1f2523;--fg:#e8ece9;--mute:#9ba6a2;--line:#3a4340;--accent:#ff8347;--c1:#a7b1b8;--c2:#e0b457;--c3:#b3b8ae;--c4:#7d8b7f;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151918;--panel:#1f2523;--fg:#e8ece9;--mute:#9ba6a2;--line:#3a4340;--accent:#ff8347;--c1:#a7b1b8;--c2:#e0b457;--c3:#b3b8ae;--c4:#7d8b7f;--c5:#c68a66;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#151918;--panel:#1f2523;--fg:#e8ece9;--mute:#9ba6a2;--line:#3a4340;--accent:#ff8347;--c1:#a7b1b8;--c2:#e0b457;--c3:#b3b8ae;--c4:#7d8b7f;--c5:#c68a66;color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--body);font-variant-numeric:tabular-nums}
 main{max-width:980px;margin:auto;padding-block:28px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -63,7 +63,7 @@ tr.sub td:first-child{padding-left:22px;color:var(--mute)}
 <h1>CIVIL CALCULATOR</h1>
 <div class="by">Made by SOUVIK</div>
 <h2 class="gr"><span id="gh">M25</span> concrete</h2>
-<p>Pick a grade and enter the size (for M20 and M25, choose a footing, beam, column, slab or wall) to get the cement, sand, aggregate, water and steel you need. M25 figures come from the Concrete tab of Civil Measurements.</p>
+<p>Pick a grade and enter the size (for M20 and M25, choose a footing, beam, column, slab or wall) to get the cement, sand, aggregate, water and steel you need. Figures follow the formulas in the Concrete tab of Civil Measurements.</p>
 </header>
 <div class="types grades" id="grades" role="group" aria-label="Concrete grade"></div>
 <div class="types" id="types" role="group" aria-label="Structure"></div>
@@ -101,12 +101,12 @@ tr.sub td:first-child{padding-left:22px;color:var(--mute)}
 </main>
 <script>
 // mix = cement:sand:aggregate, wc = water-cement ratio
-const G={M15:{mix:[1,2,4],wc:0.55},M20:{mix:[1,1.5,3],wc:0.5},M25:{mix:[1,1,2],wc:0.45}};
+const G={M15:{mix:[1,2,4],split:[.15,.25,.6]},M20:{mix:[1,1.5,3],split:[.4,.6,0]},M25:{mix:[1,1,2],split:[.4,.6,0]}};
 let grade="M25";
 // per 1 cum: dry factor 1.54, cement 1440 kg/cum, 35.31 cft/cum
 function per(){
-  const {mix:[c,s,a],wc}=G[grade],u=1.54/(c+s+a),kg=u*c*1440,agg=u*a*35.31,r=x=>Math.round(x*1000)/1000;
-  return [["Cement",r(kg/50),"bag","--c1"],["Sand",r(u*s*35.31),"cft","--c2"],["Aggregate (total)",r(agg),"cft"],["10 mm",r(agg*.4),"cft","--c3",1],["20 mm",r(agg*.6),"cft","--c4",1],["40 mm",null,"cft",null,1],["Water",r(kg*wc),"Litre"],["Steel",78.5,"kg"]];
+  const {mix:[c,s,a],split:[p10,p20,p40]}=G[grade],u=1.54/(c+s+a),kg=u*c*1440,agg=u*a*35.31,r=x=>Math.round(x*1000)/1000;
+  return [["Cement",r(kg/50),"bag","--c1"],["Sand",r(u*s*35.31),"cft","--c2"],["Aggregate (total)",r(agg),"cft"],["10 mm",r(agg*p10),"cft","--c3",1],["20 mm",r(agg*p20),"cft","--c4",1],["40 mm",p40?r(agg*p40):null,"cft",p40?"--c5":null,1],["Water",r(kg*.45),"Litre"],["Steel",78.5,"kg"]];
 }
 const $=id=>document.getElementById(id);
 const f=(n,d=2)=>n.toLocaleString("en-IN",{maximumFractionDigits:d});
@@ -114,9 +114,9 @@ const f=(n,d=2)=>n.toLocaleString("en-IN",{maximumFractionDigits:d});
 const T={
  Footing:{pct:0.8,f:[["Length (m)",1.5],["Width (m)",1.5],["Depth (mm)",450]]},
  Beam:{pct:2,f:[["Length (m)",4],["Width (mm)",230],["Depth (mm)",450]]},
- Column:{pct:2.5,f:[["Height (m)",3],["Width (mm)",300],["Depth (mm)",450]]},
+ Column:{pct:4,f:[["Height (m)",3],["Width (mm)",300],["Depth (mm)",450]]},
  Slab:{pct:1,f:[["Length (m)",5],["Width (m)",4],["Thickness (mm)",125]]},
- Wall:{pct:1,f:[["Length (m)",5],["Height (m)",3],["Thickness (mm)",150]]}
+ Wall:{pct:1.5,f:[["Length (m)",5],["Height (m)",3],["Thickness (mm)",150]]}
 ,
  PCC:{pct:0,f:[["Length (m)",5],["Width (m)",4],["Thickness (mm)",100]]}
 };
@@ -131,7 +131,7 @@ function pick(name){
   $("dims").innerHTML=labels.map((l,i)=>`<label for="d${i}">${l}<input id="d${i}" type="number" min="0" step="any" inputmode="decimal" value="${t.val[i]}"></label>`).join("");
   labels.forEach((l,i)=>$("d"+i).oninput=e=>{t.val[i]=e.target.value;draw()});
   $("pct").value=t.p;
-  $("pnote").textContent=cur==="Slab"?"1% is the figure from your sheet.":`${t.pct}% is a typical estimate, not from your sheet. Use your design value.`;
+  $("pnote").textContent=`${t.pct}% is the figure from your sheet. Use your design value if it differs.`;
   document.querySelectorAll("#types button").forEach(b=>b.setAttribute("aria-pressed",b.textContent===cur));
   draw();
 }
@@ -160,12 +160,12 @@ function setGrade(g){
   grade=g;
   if(g==="M15"){if(cur!=="PCC"){last=cur;pick("PCC")}}else if(cur==="PCC")pick(last);
   $("types").hidden=g==="M15";
-  const {mix,wc}=G[g],sum=mix[0]+mix[1]+mix[2],p=x=>Math.round(x/sum*1000)/10;
-  const P=[["Cement",p(mix[0]),"--c1"],["Sand",p(mix[1]),"--c2"],["10 mm",p(mix[2]*.4),"--c3"],["20 mm",p(mix[2]*.6),"--c4"]];
+  const {mix,split}=G[g],sum=mix[0]+mix[1]+mix[2],p=x=>Math.round(x/sum*1000)/10;
+  const P=[["Cement",p(mix[0]),"--c1"],["Sand",p(mix[1]),"--c2"],["10 mm",p(mix[2]*split[0]),"--c3"],["20 mm",p(mix[2]*split[1]),"--c4"],["40 mm",p(mix[2]*split[2]),"--c5"]].filter(x=>x[1]);
   $("bar").innerHTML=P.map(([,q,c])=>`<div style="width:${q}%;background:var(${c})"></div>`).join("");
   $("bar").setAttribute("aria-label",P.map(([n,q])=>`${n} ${q}%`).join(", "));
   $("key").innerHTML=P.map(([n,q,c])=>`<span><i class="sw" style="background:var(${c})"></i>${n} ${q}%</span>`).join("");
-  $("mixnote").textContent=`${g} is taken as a ${mix.join(":")} mix (cement, sand, aggregate) with a dry volume factor of 1.54 and a water-cement ratio of ${wc}. Aggregate is split 40% 10 mm and 60% 20 mm, with no 40 mm.`;
+  $("mixnote").textContent=`${g} is taken as a ${mix.join(":")} mix (cement, sand, aggregate) with a dry volume factor of 1.54 and a water-cement ratio of 0.45. Aggregate is split ${split[2]?"15% 10 mm, 25% 20 mm and 60% 40 mm":"40% 10 mm and 60% 20 mm, with no 40 mm"}.`;
   $("gh").textContent=g;$("warn").hidden=g!=="M15";$("steelbox").hidden=g==="M15";
   document.querySelectorAll("#grades button").forEach(b=>b.setAttribute("aria-pressed",b.textContent===g));
   draw();
